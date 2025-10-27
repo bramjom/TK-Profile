@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: flight-be
+
+  mvc:
+    hiddenmethod:
+      filter:
+        enabled: true
+
+  datasource:
+    url: jdbc:postgresql://localhost:35001/flight-dev
+    username: flight-dev
+    password: CLI-825.2025X
+
+  profiles:
+    active: 'dev'
+    
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
