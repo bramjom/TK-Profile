@@ -15,6 +15,7 @@ public interface AirlineRepository extends JpaRepository<Airline, String> {
     
     @Query("SELECT COUNT(a) FROM Airline a")
     long countAirline();
-
-  
+    
+    @Query("SELECT a FROM Airline a")
+    List<Airline> findAllAirlines();
 }
