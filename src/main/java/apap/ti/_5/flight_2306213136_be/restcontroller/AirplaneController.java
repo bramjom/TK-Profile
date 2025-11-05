@@ -11,7 +11,7 @@ import apap.ti._5.flight_2306213136_be.dto.airplane.ReadAirplaneDTO;
 import apap.ti._5.flight_2306213136_be.restservice.AirplaneService;
 import jakarta.validation.Valid;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -36,7 +36,7 @@ public class AirplaneController {
         baseResponseDTO.setStatus(HttpStatus.OK.value());
         baseResponseDTO.setData(airplaneDTOs);
         baseResponseDTO.setMessage("Airplanes retrieved successfully");
-        baseResponseDTO.setTimestamp(new Date());
+        baseResponseDTO.setTimestamp(LocalDateTime.now());
 
         return new ResponseEntity<>(baseResponseDTO, HttpStatus.OK);
     }
@@ -51,14 +51,14 @@ public class AirplaneController {
             baseResponseDTO.setStatus(HttpStatus.CREATED.value());
             baseResponseDTO.setData(response);
             baseResponseDTO.setMessage("Airplane registered successfully");
-            baseResponseDTO.setTimestamp(new Date());
+            baseResponseDTO.setTimestamp(LocalDateTime.now());
 
             return new ResponseEntity<>(baseResponseDTO, HttpStatus.CREATED);
         } catch (Exception e) {
             baseResponseDTO.setStatus(HttpStatus.BAD_REQUEST.value());
             baseResponseDTO.setData(null);
             baseResponseDTO.setMessage("Failed to register airplane: " + e.getMessage());
-            baseResponseDTO.setTimestamp(new Date());
+            baseResponseDTO.setTimestamp(LocalDateTime.now());
 
             return new ResponseEntity<>(baseResponseDTO, HttpStatus.BAD_REQUEST);
         }
@@ -73,14 +73,14 @@ public class AirplaneController {
             baseResponseDTO.setStatus(HttpStatus.OK.value());
             baseResponseDTO.setData(null);
             baseResponseDTO.setMessage("Airplane deactivated successfully");
-            baseResponseDTO.setTimestamp(new Date());
+            baseResponseDTO.setTimestamp(LocalDateTime.now());
 
             return new ResponseEntity<>(baseResponseDTO, HttpStatus.OK);
         } catch (Exception e) {
             baseResponseDTO.setStatus(HttpStatus.BAD_REQUEST.value());
             baseResponseDTO.setData(null);
             baseResponseDTO.setMessage(e.getMessage());
-            baseResponseDTO.setTimestamp(new Date());
+            baseResponseDTO.setTimestamp(LocalDateTime.now());
 
             return new ResponseEntity<>(baseResponseDTO, HttpStatus.BAD_REQUEST);
         }

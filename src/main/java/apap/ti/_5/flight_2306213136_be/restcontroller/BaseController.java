@@ -13,7 +13,7 @@ import apap.ti._5.flight_2306213136_be.dto.BaseResponseDTO;
 import apap.ti._5.flight_2306213136_be.dto.ReadDashboardDTO;
 import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,8 +37,19 @@ public class BaseController {
         baseResponseDTO.setStatus(HttpStatus.OK.value());
         baseResponseDTO.setData(summaryData);
         baseResponseDTO.setMessage("Dashboard summary data retrieved successfully");
-        baseResponseDTO.setTimestamp(new Date());
+        baseResponseDTO.setTimestamp(LocalDateTime.now());
 
         return new ResponseEntity<>(baseResponseDTO, HttpStatus.OK);
+    }
+
+    protected <T> ResponseEntity<BaseResponseDTO<T>> handleException(Exception e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(BaseResponseDTO.<T>builder()
+                        .status(HttpStatus.BAD_REQUEST.value())
+                        .message(e.getMessage())
+                        .timestamp(LocalDateTime.now())
+                        .data(null)
+                        .build());
     }
 }

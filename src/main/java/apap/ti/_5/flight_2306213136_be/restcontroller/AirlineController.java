@@ -9,7 +9,7 @@ import apap.ti._5.flight_2306213136_be.dto.airline.ReadAirlineDTO;
 import apap.ti._5.flight_2306213136_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306213136_be.model.Airline;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -39,7 +39,7 @@ public class AirlineController {
         baseResponseDTO.setStatus(HttpStatus.OK.value());
         baseResponseDTO.setData(airlineDTOs);
         baseResponseDTO.setMessage("Active airlines retrieved successfully");
-        baseResponseDTO.setTimestamp(new Date());
+        baseResponseDTO.setTimestamp(LocalDateTime.now());
 
         return new ResponseEntity<>(baseResponseDTO, HttpStatus.OK);
     }
