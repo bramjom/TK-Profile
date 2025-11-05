@@ -10,9 +10,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ReadAirlineDTO {
-    private String id;       // airline code (e.g., GA, SQ)
-    private String name;     // airline name
-    private String country;  // home country
+    private String id;       
+    private String name;    
+    private String country; 
 }
 
 

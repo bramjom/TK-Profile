@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import apap.ti._5.flight_2306213136_be.repository.AirlineRepository;
 import apap.ti._5.flight_2306213136_be.repository.AirplaneRepository;
+import apap.ti._5.flight_2306213136_be.repository.FlightRepository;
 import apap.ti._5.flight_2306213136_be.dto.airplane.CreateAirplaneRequestDTO;
 import apap.ti._5.flight_2306213136_be.dto.airplane.CreateAirplaneResponseDTO;
 import apap.ti._5.flight_2306213136_be.dto.airplane.ReadAirplaneDTO;
@@ -25,6 +26,9 @@ public class AirplaneServiceImpl implements AirplaneService {
 
     @Autowired
     AirlineRepository airlineRepository;
+
+    @Autowired
+    FlightRepository flightRepository;
 
     @Override
     public List<ReadAirplaneDTO> getAllAirplanes() {
@@ -102,6 +106,24 @@ public class AirplaneServiceImpl implements AirplaneService {
         } while (airplaneRepository.existsById(registrationNumber));
 
         return registrationNumber;
+    }
+
+    @Override
+    public void deleteAirplane(String id) {
+        Airplane airplane = airplaneRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Airplane not found"));
+
+        if (airplane.getIsDeleted()) {
+            throw new RuntimeException("Airplane is already inactive");
+        }
+
+        long activeFlightCount = flightRepository.countActiveFlightsByAirplane(id);
+        if (activeFlightCount > 0) {
+            throw new RuntimeException("Cannot deactivate airplane. It is currently being used in " + activeFlightCount + " active flight(s) with status Scheduled, In Flight, or Delayed");
+        }
+
+        airplane.setIsDeleted(true);
+        airplaneRepository.save(airplane);
     }
 }
 

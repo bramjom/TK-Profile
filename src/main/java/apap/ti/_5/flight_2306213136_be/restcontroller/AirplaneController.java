@@ -26,6 +26,7 @@ public class AirplaneController {
 
     public static final String GET_ALL_AIRPLANES = "/all";
     public static final String CREATE_AIRPLANE = "/create";
+    public static final String DELETE_AIRPLANE = "/{id}/delete";
 
     @GetMapping(GET_ALL_AIRPLANES)
     public ResponseEntity<BaseResponseDTO<List<ReadAirplaneDTO>>> getAllAirplanes() {
@@ -57,6 +58,28 @@ public class AirplaneController {
             baseResponseDTO.setStatus(HttpStatus.BAD_REQUEST.value());
             baseResponseDTO.setData(null);
             baseResponseDTO.setMessage("Failed to register airplane: " + e.getMessage());
+            baseResponseDTO.setTimestamp(new Date());
+
+            return new ResponseEntity<>(baseResponseDTO, HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @PostMapping(DELETE_AIRPLANE)
+    public ResponseEntity<BaseResponseDTO<Void>> deleteAirplane(@PathVariable String id) {
+        var baseResponseDTO = new BaseResponseDTO<Void>();
+        
+        try {
+            airplaneService.deleteAirplane(id);
+            baseResponseDTO.setStatus(HttpStatus.OK.value());
+            baseResponseDTO.setData(null);
+            baseResponseDTO.setMessage("Airplane deactivated successfully");
+            baseResponseDTO.setTimestamp(new Date());
+
+            return new ResponseEntity<>(baseResponseDTO, HttpStatus.OK);
+        } catch (Exception e) {
+            baseResponseDTO.setStatus(HttpStatus.BAD_REQUEST.value());
+            baseResponseDTO.setData(null);
+            baseResponseDTO.setMessage(e.getMessage());
             baseResponseDTO.setTimestamp(new Date());
 
             return new ResponseEntity<>(baseResponseDTO, HttpStatus.BAD_REQUEST);

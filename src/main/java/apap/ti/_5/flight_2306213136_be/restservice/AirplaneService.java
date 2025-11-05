@@ -8,4 +8,5 @@ import java.util.List;
 public interface AirplaneService {
     List<ReadAirplaneDTO> getAllAirplanes();
     CreateAirplaneResponseDTO createAirplane(CreateAirplaneRequestDTO request);
+    void deleteAirplane(String id);
 }
