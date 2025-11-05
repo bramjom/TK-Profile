@@ -27,7 +27,7 @@ public class ReadFlightDTO {
     private Integer baggageAllowance;
     private String facilities;
     private Integer status;
-    private String statusText;
+    private String statusText;  
     private Boolean isDeleted;
     private List<ReadClassFlightDTO> classes;
 }

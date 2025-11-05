@@ -159,61 +159,142 @@ public class DataSeeder implements CommandLineRunner {
 
     private List<Flight> seedFlights(List<Airline> airlines, List<Airplane> airplanes) {
         List<Flight> flights = new ArrayList<>();
+        List<String> roundTripInfo = new ArrayList<>();
         
-        // Create 2-4 flights per airplane
-        for (Airplane airplane : airplanes) {
-            int flightCount = 2 + random.nextInt(3); // 2-4 flights
+        // Create exactly 20 flights with varying statuses
+        // Status distribution: 8 Scheduled, 2 In Flight, 4 Finished, 2 Delayed, 2 Cancelled, 2 Scheduled
+        int[] statusDistribution = {1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 5, 5, 1, 1};
+        
+        // First, create 2 pairs of round-trip flights (4 flights total)
+        System.out.println("\n=== Creating Round-Trip Flight Pairs ===");
+        
+        // Round-trip pair 1: CGK ↔ SIN
+        Airplane airplane1 = airplanes.get(0);
+        Flight departure1 = createRoundTripFlight(airplane1, "CGK", "SIN", 1, true, 1);
+        Flight return1 = createRoundTripFlight(airplane1, "SIN", "CGK", 2, false, departure1);
+        flights.add(departure1);
+        flights.add(return1);
+        roundTripInfo.add(String.format("Round-Trip Pair 1: %s (%s → %s) ↔ %s (%s → %s)", 
+            departure1.getId(), departure1.getOriginAirportCode(), departure1.getDestinationAirportCode(),
+            return1.getId(), return1.getOriginAirportCode(), return1.getDestinationAirportCode()));
+        
+        // Round-trip pair 2: DPS ↔ KUL
+        Airplane airplane2 = airplanes.get(1);
+        Flight departure2 = createRoundTripFlight(airplane2, "DPS", "KUL", 1, true, 1);
+        Flight return2 = createRoundTripFlight(airplane2, "KUL", "DPS", 2, false, departure2);
+        flights.add(departure2);
+        flights.add(return2);
+        roundTripInfo.add(String.format("Round-Trip Pair 2: %s (%s → %s) ↔ %s (%s → %s)", 
+            departure2.getId(), departure2.getOriginAirportCode(), departure2.getDestinationAirportCode(),
+            return2.getId(), return2.getOriginAirportCode(), return2.getDestinationAirportCode()));
+        
+        // Create remaining 16 flights with random routes
+        for (int i = 4; i < 20; i++) {
+            Airplane airplane = airplanes.get(i % airplanes.size());
             
-            for (int i = 0; i < flightCount; i++) {
-                String flightId = String.format("%s-%03d", airplane.getId(), i + 1);
-                
-                // Random route
-                String origin = airportCodes.get(random.nextInt(airportCodes.size()));
-                String destination;
-                do {
-                    destination = airportCodes.get(random.nextInt(airportCodes.size()));
-                } while (destination.equals(origin));
+            String flightId = String.format("%s-%03d", airplane.getId(), (i / airplanes.size()) + 1);
+            
+            // Random route
+            String origin = airportCodes.get(random.nextInt(airportCodes.size()));
+            String destination;
+            do {
+                destination = airportCodes.get(random.nextInt(airportCodes.size()));
+            } while (destination.equals(origin));
 
-                // Random departure time (between yesterday and 7 days from now)
-                LocalDateTime departureTime = LocalDateTime.now()
-                    .minusDays(1)
-                    .plusHours(random.nextInt(8 * 24)); // Random within 8 days
-                
-                // Flight duration 1-8 hours
-                int flightDurationHours = 1 + random.nextInt(8);
-                LocalDateTime arrivalTime = departureTime.plusHours(flightDurationHours);
-
-                // Determine status based on time
-                // int status = determineFlightStatus(departureTime, arrivalTime);
-
-                int status = 3;
-
-
-                Flight flight = Flight.builder()
-                    .id(flightId)
-                    .airline(airplane.getAirline())
-                    .airplane(airplane)
-                    .originAirportCode(origin)
-                    .destinationAirportCode(destination)
-                    .departureTime(departureTime)
-                    .arrivalTime(arrivalTime)
-                    .terminal(String.valueOf((char) ('A' + random.nextInt(4)))) // A-D
-                    .gate(String.valueOf(1 + random.nextInt(30))) // 1-30
-                    .baggageAllowance(20 + random.nextInt(21)) // 20-40 kg
-                    .facilities(generateFacilities())
-                    .status(status)
-                    .isDeleted(status == 5) // If cancelled, mark as deleted
-                    .classes(new ArrayList<>())
-                    .build();
-
-                // Create class flights
-                createClassFlights(flight, airplane.getSeatCapacity());
-
-                flights.add(flight);
+            // Random departure time based on status
+            LocalDateTime departureTime;
+            LocalDateTime arrivalTime;
+            int status = statusDistribution[i];
+            
+            if (status == 1 || status == 4) { // Scheduled or Delayed (future)
+                departureTime = LocalDateTime.now().plusHours(2 + random.nextInt(48));
+            } else if (status == 2) { // In Flight (now)
+                departureTime = LocalDateTime.now().minusHours(1 + random.nextInt(3));
+            } else { // Finished or Cancelled (past)
+                departureTime = LocalDateTime.now().minusDays(1 + random.nextInt(5));
             }
+            
+            // Flight duration 1-8 hours
+            int flightDurationHours = 1 + random.nextInt(8);
+            arrivalTime = departureTime.plusHours(flightDurationHours);
+
+            Flight flight = Flight.builder()
+                .id(flightId)
+                .airline(airplane.getAirline())
+                .airplane(airplane)
+                .originAirportCode(origin)
+                .destinationAirportCode(destination)
+                .departureTime(departureTime)
+                .arrivalTime(arrivalTime)
+                .terminal(String.valueOf((char) ('A' + random.nextInt(4)))) // A-D
+                .gate(String.valueOf(1 + random.nextInt(30))) // 1-30
+                .baggageAllowance(20 + random.nextInt(21)) // 20-40 kg
+                .facilities(generateFacilities())
+                .status(status)
+                .isDeleted(status == 5) // If cancelled, mark as deleted
+                .classes(new ArrayList<>())
+                .build();
+
+            // Create class flights
+            createClassFlights(flight, airplane.getSeatCapacity());
+
+            flights.add(flight);
         }
 
-        return flightRepository.saveAll(flights);
+        List<Flight> savedFlights = flightRepository.saveAll(flights);
+        
+        // Print round-trip information
+        System.out.println("\n✓ Round-Trip Flights Created:");
+        for (String info : roundTripInfo) {
+            System.out.println("  " + info);
+        }
+        System.out.println();
+        
+        return savedFlights;
+    }
+    
+    private Flight createRoundTripFlight(Airplane airplane, String origin, String destination, 
+                                        int flightNumber, boolean isDeparture, Object departureFlightOrStatus) {
+        String flightId = String.format("%s-%03d", airplane.getId(), flightNumber);
+        
+        LocalDateTime departureTime;
+        LocalDateTime arrivalTime;
+        int status = 1; // Scheduled
+        
+        if (isDeparture) {
+            // Departure flight: future time
+            int hoursFromNow = (int) departureFlightOrStatus;
+            departureTime = LocalDateTime.now().plusHours(hoursFromNow + random.nextInt(24));
+        } else {
+            // Return flight: must depart after arrival of departure flight
+            Flight departureFlight = (Flight) departureFlightOrStatus;
+            departureTime = departureFlight.getArrivalTime().plusHours(3 + random.nextInt(6)); // 3-9 hours layover
+        }
+        
+        // Flight duration 1-4 hours for round trips
+        int flightDurationHours = 1 + random.nextInt(4);
+        arrivalTime = departureTime.plusHours(flightDurationHours);
+        
+        Flight flight = Flight.builder()
+            .id(flightId)
+            .airline(airplane.getAirline())
+            .airplane(airplane)
+            .originAirportCode(origin)
+            .destinationAirportCode(destination)
+            .departureTime(departureTime)
+            .arrivalTime(arrivalTime)
+            .terminal(String.valueOf((char) ('A' + random.nextInt(4))))
+            .gate(String.valueOf(1 + random.nextInt(30)))
+            .baggageAllowance(20 + random.nextInt(21))
+            .facilities(generateFacilities())
+            .status(status)
+            .isDeleted(false)
+            .classes(new ArrayList<>())
+            .build();
+        
+        createClassFlights(flight, airplane.getSeatCapacity());
+        
+        return flight;
     }
 
     private void createClassFlights(Flight flight, int totalCapacity) {
