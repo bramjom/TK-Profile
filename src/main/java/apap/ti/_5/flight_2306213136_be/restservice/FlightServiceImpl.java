@@ -189,13 +189,16 @@ public class FlightServiceImpl implements FlightService {
         }
 
         // Cancel unpaid bookings
-        bookingRepository.findAll().stream()
+        List<Booking> unpaidBookings = bookingRepository.findAll().stream()
                 .filter(b -> b.getFlight().getId().equals(id))
                 .filter(b -> b.getStatus() == 1) // Unpaid
-                .forEach(b -> {
-                    b.setStatus(3); // Cancelled
-                    b.setIsDeleted(true);
-                });
+                .collect(Collectors.toList());
+        
+        for (Booking booking : unpaidBookings) {
+            booking.setStatus(3); // Cancelled
+            booking.setIsDeleted(true);
+            bookingRepository.save(booking);
+        }
 
         // Soft delete flight
         flight.setStatus(5); // Cancelled
