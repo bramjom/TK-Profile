@@ -18,7 +18,7 @@ public class ReadAirplaneDTO {
     private String id;
     private ReadAirlineDTO airlineDTO;
     private String model;
-    private Integer seatCapacity;
+    private Integer seatCapacity;    
     private Integer manufactureYear;
     private Boolean isDeleted;
     @JsonFormat(shape = JsonFormat.Shape.STRING, timezone = "Asia/Jakarta")
