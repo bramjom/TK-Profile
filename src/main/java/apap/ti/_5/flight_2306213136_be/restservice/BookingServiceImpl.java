@@ -1,0 +1,321 @@
+package apap.ti._5.flight_2306213136_be.restservice;
+
+import apap.ti._5.flight_2306213136_be.dto.booking.CreateBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.CreateTwoWayBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDTO;
+import apap.ti._5.flight_2306213136_be.model.*;
+import apap.ti._5.flight_2306213136_be.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class BookingServiceImpl implements BookingService {
+
+    private final BookingRepository bookingRepository;
+    private final FlightRepository flightRepository;
+    private final ClassFlightRepository classFlightRepository;
+    private final PassengerRepository passengerRepository;
+    private final SeatRepository seatRepository;
+
+    public BookingServiceImpl(
+        BookingRepository bookingRepository,
+        FlightRepository flightRepository,
+        ClassFlightRepository classFlightRepository,
+        PassengerRepository passengerRepository,
+        SeatRepository seatRepository
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.flightRepository = flightRepository;
+        this.classFlightRepository = classFlightRepository;
+        this.passengerRepository = passengerRepository;
+        this.seatRepository = seatRepository;
+    }
+
+    @Override
+    public List<ReadBookingDTO> getAllBookings(String flightId, Integer status, Boolean includeInactive) {
+        List<Booking> bookings = bookingRepository.findAll();
+
+        return bookings.stream()
+                .filter(b -> includeInactive == null || !includeInactive ? !b.getIsDeleted() : true)
+                .filter(b -> flightId == null || flightId.isEmpty() || b.getFlight().getId().equalsIgnoreCase(flightId))
+                .filter(b -> status == null || b.getStatus().equals(status))
+                .map(this::convertToDTO)
+                .sorted((b1, b2) -> b2.getCreatedAt().compareTo(b1.getCreatedAt()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public ReadBookingDTO getBookingById(String id) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+        return convertToDTO(booking);
+    }
+
+    @Override
+    @Transactional
+    public ReadBookingDTO createBooking(CreateBookingRequestDTO dto) {
+        // Validate and get flight
+        Flight flight = flightRepository.findById(dto.getFlightId())
+                .orElseThrow(() -> new RuntimeException("Flight not found"));
+
+        // Validate flight status
+        if (flight.getStatus() != 1 || flight.getIsDeleted()) {
+            throw new RuntimeException("Flight is not available for booking");
+        }
+
+        // Get class flight
+        ClassFlight classFlight = classFlightRepository.findById(dto.getClassFlightId())
+                .orElseThrow(() -> new RuntimeException("Class flight not found"));
+
+        // Validate class belongs to flight
+        if (!classFlight.getFlight().getId().equals(flight.getId())) {
+            throw new RuntimeException("Class does not belong to this flight");
+        }
+
+        // Validate passenger count
+        if (dto.getPassengerCount() > 10) {
+            throw new RuntimeException("Maximum 10 passengers allowed per booking");
+        }
+
+        if (dto.getPassengerIds().size() != dto.getPassengerCount()) {
+            throw new RuntimeException("Passenger count must match number of passenger IDs");
+        }
+
+        if (dto.getSeatIds().size() != dto.getPassengerCount()) {
+            throw new RuntimeException("Passenger count must match number of seats");
+        }
+
+        // Validate seat availability
+        if (classFlight.getAvailableSeats() < dto.getPassengerCount()) {
+            throw new RuntimeException("Not enough seats available. Only " + classFlight.getAvailableSeats() + " seat(s) remaining");
+        }
+
+        // Get passengers
+        List<Passenger> passengers = new ArrayList<>();
+        for (UUID passengerId : dto.getPassengerIds()) {
+            Passenger passenger = passengerRepository.findById(passengerId)
+                    .orElseThrow(() -> new RuntimeException("Passenger not found: " + passengerId));
+            passengers.add(passenger);
+        }
+
+        // Get and validate seats
+        List<Seat> seats = new ArrayList<>();
+        for (Integer seatId : dto.getSeatIds()) {
+            Seat seat = seatRepository.findById(seatId)
+                    .orElseThrow(() -> new RuntimeException("Seat not found: " + seatId));
+
+            // Validate seat belongs to class
+            if (!seat.getClassFlight().getId().equals(classFlight.getId())) {
+                throw new RuntimeException("Seat " + seat.getSeatCode() + " does not belong to this class");
+            }
+
+            // Validate seat is not booked
+            if (seat.getIsBooked()) {
+                throw new RuntimeException("Seat " + seat.getSeatCode() + " is already booked");
+            }
+
+            seats.add(seat);
+        }
+
+        // Generate booking code
+        String bookingCode = generateBookingCode(flight);
+
+        // Calculate total price
+        BigDecimal totalPrice = classFlight.getPrice().multiply(BigDecimal.valueOf(dto.getPassengerCount()));
+
+        // Create booking
+        Booking booking = Booking.builder()
+                .id(bookingCode)
+                .flight(flight)
+                .classFlight(classFlight)
+                .contactEmail(dto.getContactEmail())
+                .contactPhone(dto.getContactPhone())
+                .passengerCount(dto.getPassengerCount())
+                .status(1) // Unpaid
+                .totalPrice(totalPrice)
+                .isDeleted(false)
+                .passengers(new ArrayList<>())
+                .build();
+
+        // Link passengers to booking and assign seats
+        for (int i = 0; i < passengers.size(); i++) {
+            Passenger passenger = passengers.get(i);
+            Seat seat = seats.get(i);
+
+            // Create booking-passenger
+            BookingPassengerId bookingPassengerId = BookingPassengerId.builder()
+                    .bookingId(booking.getId())
+                    .passengerId(passenger.getId())
+                    .build();
+
+            BookingPassenger bookingPassenger = BookingPassenger.builder()
+                    .id(bookingPassengerId)
+                    .booking(booking)
+                    .passenger(passenger)
+                    .build();
+            booking.getPassengers().add(bookingPassenger);
+
+            // Assign seat to passenger
+            seat.setPassenger(passenger);
+            seat.setIsBooked(true);
+            seatRepository.save(seat);
+        }
+
+        // Reduce available seats
+        classFlight.setAvailableSeats(classFlight.getAvailableSeats() - dto.getPassengerCount());
+        classFlightRepository.save(classFlight);
+
+        // Save booking
+        booking = bookingRepository.save(booking);
+
+        return convertToDTO(booking);
+    }
+
+    @Override
+    @Transactional
+    public List<ReadBookingDTO> createTwoWayBooking(CreateTwoWayBookingRequestDTO dto) {
+        List<ReadBookingDTO> results = new ArrayList<>();
+
+        // Create departure booking
+        CreateBookingRequestDTO departureRequest = CreateBookingRequestDTO.builder()
+                .flightId(dto.getDepartureFlightId())
+                .classFlightId(dto.getDepartureClassFlightId())
+                .contactEmail(dto.getContactEmail())
+                .contactPhone(dto.getContactPhone())
+                .passengerCount(dto.getPassengerCount())
+                .passengerIds(dto.getPassengerIds())
+                .seatIds(dto.getDepartureSeatIds())
+                .build();
+
+        ReadBookingDTO departureBooking = createBooking(departureRequest);
+        results.add(departureBooking);
+
+        // Create return booking
+        CreateBookingRequestDTO returnRequest = CreateBookingRequestDTO.builder()
+                .flightId(dto.getReturnFlightId())
+                .classFlightId(dto.getReturnClassFlightId())
+                .contactEmail(dto.getContactEmail())
+                .contactPhone(dto.getContactPhone())
+                .passengerCount(dto.getPassengerCount())
+                .passengerIds(dto.getPassengerIds())
+                .seatIds(dto.getReturnSeatIds())
+                .build();
+
+        ReadBookingDTO returnBooking = createBooking(returnRequest);
+        results.add(returnBooking);
+
+        return results;
+    }
+
+    @Override
+    @Transactional
+    public void cancelBooking(String id) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        // Validate booking status (can only cancel Unpaid or Paid)
+        if (booking.getStatus() != 1 && booking.getStatus() != 2) {
+            throw new RuntimeException("Only Unpaid or Paid bookings can be cancelled");
+        }
+
+        // Validate flight status
+        Flight flight = booking.getFlight();
+        if (flight.getStatus() != 1 && flight.getStatus() != 4) {
+            throw new RuntimeException("Cannot cancel booking for flights that are not Scheduled or Delayed");
+        }
+
+        if (flight.getStatus() == 2 || flight.getStatus() == 3) {
+            throw new RuntimeException("Cannot cancel booking for flights that are In Flight or Finished");
+        }
+
+        // Release seats
+        List<Seat> bookedSeats = seatRepository.findAll().stream()
+                .filter(s -> s.getPassenger() != null)
+                .filter(s -> booking.getPassengers().stream()
+                        .anyMatch(bp -> bp.getPassenger().getId().equals(s.getPassenger().getId())))
+                .filter(s -> s.getClassFlight().getId().equals(booking.getClassFlight().getId()))
+                .collect(Collectors.toList());
+
+        for (Seat seat : bookedSeats) {
+            seat.setPassenger(null);
+            seat.setIsBooked(false);
+            seatRepository.save(seat);
+        }
+
+        // Restore available seats
+        ClassFlight classFlight = booking.getClassFlight();
+        classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
+        classFlightRepository.save(classFlight);
+
+        // Update booking status
+        booking.setStatus(3); // Cancelled
+        booking.setIsDeleted(true);
+        bookingRepository.save(booking);
+    }
+
+    // Helper methods
+
+    private String generateBookingCode(Flight flight) {
+        // Format: {FlightId}-{Origin}-{Destination}-{NNN}
+        String prefix = flight.getId() + "-" + flight.getOriginAirportCode() + "-" + flight.getDestinationAirportCode();
+
+        // Find highest sequence number
+        List<Booking> existingBookings = bookingRepository.findAll().stream()
+                .filter(b -> b.getId().startsWith(prefix + "-"))
+                .collect(Collectors.toList());
+
+        int maxSeq = 0;
+        for (Booking b : existingBookings) {
+            try {
+                String[] parts = b.getId().split("-");
+                if (parts.length >= 4) {
+                    int seq = Integer.parseInt(parts[parts.length - 1]);
+                    maxSeq = Math.max(maxSeq, seq);
+                }
+            } catch (NumberFormatException e) {
+                // Skip invalid formats
+            }
+        }
+
+        return String.format("%s-%03d", prefix, maxSeq + 1);
+    }
+
+    private ReadBookingDTO convertToDTO(Booking booking) {
+        Flight flight = booking.getFlight();
+        String route = flight.getOriginAirportCode() + " → " + flight.getDestinationAirportCode();
+
+        return ReadBookingDTO.builder()
+                .id(booking.getId())
+                .flightId(flight.getId())
+                .flightNumber(flight.getId())
+                .route(route)
+                .classType(booking.getClassFlight().getClassType())
+                .contactEmail(booking.getContactEmail())
+                .contactPhone(booking.getContactPhone())
+                .passengerCount(booking.getPassengerCount())
+                .totalPrice(booking.getTotalPrice())
+                .status(booking.getStatus())
+                .statusText(getStatusText(booking.getStatus()))
+                .isDeleted(booking.getIsDeleted())
+                .createdAt(booking.getCreatedAt())
+                .updatedAt(booking.getUpdatedAt())
+                .build();
+    }
+
+    private String getStatusText(Integer status) {
+        return switch (status) {
+            case 1 -> "Unpaid";
+            case 2 -> "Paid";
+            case 3 -> "Cancelled";
+            case 4 -> "Rescheduled";
+            default -> "Unknown";
+        };
+    }
+}
+

@@ -42,7 +42,7 @@ public class Flight {
 
     private Integer baggageAllowance; // kg
 
-    @Lob
+    @Column(columnDefinition = "TEXT")
     private String facilities; // WiFi/meal/etc
 
     /**

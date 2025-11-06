@@ -1,0 +1,116 @@
+package apap.ti._5.flight_2306213136_be.restcontroller;
+
+import apap.ti._5.flight_2306213136_be.dto.BaseResponseDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.CreateBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.CreateTwoWayBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDTO;
+import apap.ti._5.flight_2306213136_be.restservice.BookingService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/bookings")
+public class BookingController extends BaseController {
+
+    private final BookingService bookingService;
+
+    public BookingController(BookingService bookingService) {
+        this.bookingService = bookingService;
+    }
+
+    @GetMapping("/all")
+    public ResponseEntity<BaseResponseDTO<List<ReadBookingDTO>>> getAllBookings(
+            @RequestParam(required = false) String flightId,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Boolean includeInactive
+    ) {
+        try {
+            List<ReadBookingDTO> bookings = bookingService.getAllBookings(flightId, status, includeInactive);
+
+            return ResponseEntity.ok(BaseResponseDTO.<List<ReadBookingDTO>>builder()
+                    .status(HttpStatus.OK.value())
+                    .data(bookings)
+                    .message("Bookings retrieved successfully")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<BaseResponseDTO<ReadBookingDTO>> getBookingById(@PathVariable String id) {
+        try {
+            ReadBookingDTO booking = bookingService.getBookingById(id);
+
+            return ResponseEntity.ok(BaseResponseDTO.<ReadBookingDTO>builder()
+                    .status(HttpStatus.OK.value())
+                    .data(booking)
+                    .message("Booking retrieved successfully")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+
+    @PostMapping("/create")
+    public ResponseEntity<BaseResponseDTO<ReadBookingDTO>> createBooking(
+            @Valid @RequestBody CreateBookingRequestDTO dto
+    ) {
+        try {
+            ReadBookingDTO booking = bookingService.createBooking(dto);
+
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(BaseResponseDTO.<ReadBookingDTO>builder()
+                            .status(HttpStatus.CREATED.value())
+                            .data(booking)
+                            .message("Booking created successfully")
+                            .timestamp(LocalDateTime.now())
+                            .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+
+    @PostMapping("/create-two-way")
+    public ResponseEntity<BaseResponseDTO<List<ReadBookingDTO>>> createTwoWayBooking(
+            @Valid @RequestBody CreateTwoWayBookingRequestDTO dto
+    ) {
+        try {
+            List<ReadBookingDTO> bookings = bookingService.createTwoWayBooking(dto);
+
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(BaseResponseDTO.<List<ReadBookingDTO>>builder()
+                            .status(HttpStatus.CREATED.value())
+                            .data(bookings)
+                            .message("Two-way booking created successfully")
+                            .timestamp(LocalDateTime.now())
+                            .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<BaseResponseDTO<Void>> cancelBooking(@PathVariable String id) {
+        try {
+            bookingService.cancelBooking(id);
+
+            return ResponseEntity.ok(BaseResponseDTO.<Void>builder()
+                    .status(HttpStatus.OK.value())
+                    .data(null)
+                    .message("Booking cancelled successfully")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+}
+
