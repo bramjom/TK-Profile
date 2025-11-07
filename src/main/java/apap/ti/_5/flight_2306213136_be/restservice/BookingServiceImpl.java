@@ -446,7 +446,7 @@ public class BookingServiceImpl implements BookingService {
             if (count > topCount) { topCount = count; topFlightId = fid; }
         }
 
-        // Sort perFlight by revenue desc for nicer charts
+        // Sort perFlight by revenue desc
         perFlight.sort((a,b) -> b.getRevenue().compareTo(a.getRevenue()));
 
         return BookingStatisticsDTO.builder()

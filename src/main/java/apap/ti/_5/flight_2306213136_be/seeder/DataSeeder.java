@@ -10,9 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -487,22 +485,7 @@ public class DataSeeder implements CommandLineRunner {
         return 150;
     }
 
-    private int determineFlightStatus(LocalDateTime departure, LocalDateTime arrival) {
-        LocalDateTime now = LocalDateTime.now();
-        
-        if (now.isBefore(departure)) {
-            // Flight is in the future
-            // 5% chance of being delayed, 2% chance of being cancelled
-            int rand = random.nextInt(100);
-            if (rand < 2) return 5; // Cancelled
-            if (rand < 7) return 4; // Delayed
-            return 1; // Scheduled
-        } else if (now.isAfter(arrival)) {
-            return 3; // Finished
-        } else {
-            return 2; // In Flight
-        }
-    }
+
 
     private int randomBookingStatus() {
         int rand = random.nextInt(100);

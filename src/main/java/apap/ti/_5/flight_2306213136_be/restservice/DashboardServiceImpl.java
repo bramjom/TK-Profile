@@ -15,14 +15,19 @@ import apap.ti._5.flight_2306213136_be.repository.FlightRepository;
 @Service
 public class DashboardServiceImpl implements DashboardService {
 
-    @Autowired
-    BookingRepository bookingRepository;
+    private final BookingRepository bookingRepository;
+    private final AirlineRepository airlineRepository;
+    private final FlightRepository flightRepository;
 
-    @Autowired
-    AirlineRepository airlineRepository;
-
-    @Autowired
-    FlightRepository flightRepository;
+    public DashboardServiceImpl(
+        BookingRepository bookingRepository,
+        AirlineRepository airlineRepository,
+        FlightRepository flightRepository
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.airlineRepository = airlineRepository;
+        this.flightRepository = flightRepository;
+    }
 
     @Override
     public ReadDashboardDTO getSummary() {

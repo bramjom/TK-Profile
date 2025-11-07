@@ -22,8 +22,11 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class BaseController {
 
-    @Autowired
     DashboardService dashboardService;
+
+    public BaseController(DashboardService dashboardService) {
+        this.dashboardService = dashboardService;
+    }
 
     public static final String BASE_URL = "";
 

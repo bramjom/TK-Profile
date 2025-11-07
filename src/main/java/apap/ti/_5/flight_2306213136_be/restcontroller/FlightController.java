@@ -5,6 +5,7 @@ import apap.ti._5.flight_2306213136_be.dto.flight.CreateFlightRequestDTO;
 import apap.ti._5.flight_2306213136_be.dto.flight.ReadFlightDTO;
 import apap.ti._5.flight_2306213136_be.dto.flight.UpdateFlightRequestDTO;
 import apap.ti._5.flight_2306213136_be.restservice.FlightService;
+import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,8 @@ public class FlightController extends BaseController {
 
     private final FlightService flightService;
 
-    public FlightController(FlightService flightService) {
+    public FlightController(DashboardService dashboardService, FlightService flightService) {
+        super(dashboardService);
         this.flightService = flightService;
     }
 

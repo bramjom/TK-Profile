@@ -4,6 +4,7 @@ import apap.ti._5.flight_2306213136_be.dto.BaseResponseDTO;
 import apap.ti._5.flight_2306213136_be.dto.seat.ReadSeatDTO;
 import apap.ti._5.flight_2306213136_be.model.Seat;
 import apap.ti._5.flight_2306213136_be.repository.SeatRepository;
+import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +19,8 @@ public class SeatController extends BaseController {
 
     private final SeatRepository seatRepository;
 
-    public SeatController(SeatRepository seatRepository) {
+    public SeatController(DashboardService dashboardService, SeatRepository seatRepository) {
+        super(dashboardService);
         this.seatRepository = seatRepository;
     }
 

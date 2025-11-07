@@ -3,6 +3,7 @@ package apap.ti._5.flight_2306213136_be.restcontroller;
 import apap.ti._5.flight_2306213136_be.dto.BaseResponseDTO;
 import apap.ti._5.flight_2306213136_be.dto.airport.AirportDTO;
 import apap.ti._5.flight_2306213136_be.restservice.AirportService;
+import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +17,8 @@ public class AirportController extends BaseController {
 
     private final AirportService airportService;
 
-    public AirportController(AirportService airportService) {
+    public AirportController(DashboardService dashboardService, AirportService airportService) {
+        super(dashboardService);
         this.airportService = airportService;
     }
 

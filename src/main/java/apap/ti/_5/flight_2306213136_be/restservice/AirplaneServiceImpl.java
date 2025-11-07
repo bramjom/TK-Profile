@@ -21,17 +21,22 @@ import apap.ti._5.flight_2306213136_be.model.Airplane;
 @Service
 public class AirplaneServiceImpl implements AirplaneService {
 
-    @Autowired
-    AirplaneRepository airplaneRepository;
+    private final AirplaneRepository airplaneRepository;
+    private final AirlineRepository airlineRepository;
+    private final FlightRepository flightRepository;
+    private final FlightService flightService;
 
-    @Autowired
-    AirlineRepository airlineRepository;
-
-    @Autowired
-    FlightRepository flightRepository;
-
-    @Autowired
-    FlightService flightService;
+    public AirplaneServiceImpl(
+            AirplaneRepository airplaneRepository,
+            AirlineRepository airlineRepository,
+            FlightRepository flightRepository,
+            FlightService flightService
+    ) {
+        this.airplaneRepository = airplaneRepository;
+        this.airlineRepository = airlineRepository;
+        this.flightRepository = flightRepository;
+        this.flightService = flightService;
+    }
 
     @Override
     public List<ReadAirplaneDTO> getAllAirplanes() {

@@ -4,6 +4,7 @@ import apap.ti._5.flight_2306213136_be.dto.BaseResponseDTO;
 import apap.ti._5.flight_2306213136_be.dto.passenger.ReadPassengerDTO;
 import apap.ti._5.flight_2306213136_be.model.Passenger;
 import apap.ti._5.flight_2306213136_be.repository.PassengerRepository;
+import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +19,8 @@ public class PassengerController extends BaseController {
 
     private final PassengerRepository passengerRepository;
 
-    public PassengerController(PassengerRepository passengerRepository) {
+    public PassengerController(DashboardService dashboardService, PassengerRepository passengerRepository) {
+        super(dashboardService);
         this.passengerRepository = passengerRepository;
     }
 

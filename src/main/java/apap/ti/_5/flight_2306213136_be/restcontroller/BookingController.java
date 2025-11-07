@@ -8,6 +8,7 @@ import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDetailDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.UpdateBookingRequestDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.BookingStatisticsDTO;
 import apap.ti._5.flight_2306213136_be.restservice.BookingService;
+import apap.ti._5.flight_2306213136_be.restservice.DashboardService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,8 @@ public class BookingController extends BaseController {
 
     private final BookingService bookingService;
 
-    public BookingController(BookingService bookingService) {
+    public BookingController(DashboardService dashboardService, BookingService bookingService) {
+        super(dashboardService);
         this.bookingService = bookingService;
     }
 
