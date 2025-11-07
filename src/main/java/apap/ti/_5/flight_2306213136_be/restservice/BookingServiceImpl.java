@@ -5,6 +5,7 @@ import apap.ti._5.flight_2306213136_be.dto.booking.CreateTwoWayBookingRequestDTO
 import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDetailDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.UpdateBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.BookingStatisticsDTO;
 import apap.ti._5.flight_2306213136_be.model.*;
 import apap.ti._5.flight_2306213136_be.repository.*;
 import org.springframework.stereotype.Service;
@@ -402,6 +403,60 @@ public class BookingServiceImpl implements BookingService {
         bookingRepository.save(booking);
 
         return convertToDTO(booking);
+    }
+
+    @Override
+    public BookingStatisticsDTO getBookingStatistics(Integer month, Integer year) {
+        // Filter bookings by status (Unpaid=1, Paid=2) and by month/year (createdAt)
+        List<Booking> all = bookingRepository.findAll();
+
+        List<Booking> inPeriod = all.stream()
+                .filter(b -> b.getStatus() == 1 || b.getStatus() == 2)
+                .filter(b -> {
+                    if (b.getCreatedAt() == null) return false;
+                    boolean ok = true;
+                    if (month != null) ok &= b.getCreatedAt().getMonthValue() == month;
+                    if (year != null) ok &= b.getCreatedAt().getYear() == year;
+                    return ok;
+                })
+                .collect(Collectors.toList());
+
+        int totalBookings = inPeriod.size();
+        BigDecimal totalRevenue = inPeriod.stream()
+                .map(Booking::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Aggregate by flight id
+        var map = inPeriod.stream().collect(Collectors.groupingBy(b -> b.getFlight().getId()));
+
+        List<BookingStatisticsDTO.FlightRevenueDTO> perFlight = new ArrayList<>();
+        String topFlightId = null;
+        int topCount = 0;
+        for (var entry : map.entrySet()) {
+            String fid = entry.getKey();
+            List<Booking> bookings = entry.getValue();
+            int count = bookings.size();
+            BigDecimal rev = bookings.stream().map(Booking::getTotalPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+            perFlight.add(BookingStatisticsDTO.FlightRevenueDTO.builder()
+                    .flightId(fid)
+                    .bookingsCount(count)
+                    .revenue(rev)
+                    .build());
+            if (count > topCount) { topCount = count; topFlightId = fid; }
+        }
+
+        // Sort perFlight by revenue desc for nicer charts
+        perFlight.sort((a,b) -> b.getRevenue().compareTo(a.getRevenue()));
+
+        return BookingStatisticsDTO.builder()
+                .month(month)
+                .year(year)
+                .totalBookings(totalBookings)
+                .totalRevenue(totalRevenue)
+                .topFlightId(topFlightId)
+                .topFlightBookings(topCount)
+                .perFlight(perFlight)
+                .build();
     }
 
     // Helper methods

@@ -6,6 +6,7 @@ import apap.ti._5.flight_2306213136_be.dto.booking.CreateTwoWayBookingRequestDTO
 import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.ReadBookingDetailDTO;
 import apap.ti._5.flight_2306213136_be.dto.booking.UpdateBookingRequestDTO;
+import apap.ti._5.flight_2306213136_be.dto.booking.BookingStatisticsDTO;
 import apap.ti._5.flight_2306213136_be.restservice.BookingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -159,6 +160,24 @@ public class BookingController extends BaseController {
                     .status(HttpStatus.OK.value())
                     .data(null)
                     .message("Booking cancelled successfully")
+                    .timestamp(LocalDateTime.now())
+                    .build());
+        } catch (Exception e) {
+            return handleException(e);
+        }
+    }
+
+    @GetMapping("/statistics")
+    public ResponseEntity<BaseResponseDTO<BookingStatisticsDTO>> getBookingStatistics(
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer year
+    ) {
+        try {
+            BookingStatisticsDTO stats = bookingService.getBookingStatistics(month, year);
+            return ResponseEntity.ok(BaseResponseDTO.<BookingStatisticsDTO>builder()
+                    .status(HttpStatus.OK.value())
+                    .data(stats)
+                    .message("Booking statistics retrieved successfully")
                     .timestamp(LocalDateTime.now())
                     .build());
         } catch (Exception e) {

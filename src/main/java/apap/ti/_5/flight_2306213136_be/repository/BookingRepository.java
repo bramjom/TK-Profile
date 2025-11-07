@@ -15,5 +15,4 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     @Query("SELECT COUNT(b) FROM Booking b WHERE b.createdAt BETWEEN :start AND :end")
     long countBookingsCreatedToday(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-  
 }
