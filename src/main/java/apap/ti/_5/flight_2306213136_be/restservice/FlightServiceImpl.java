@@ -24,17 +24,23 @@ public class FlightServiceImpl implements FlightService {
     private final AirlineRepository airlineRepository;
     private final AirplaneRepository airplaneRepository;
     private final BookingRepository bookingRepository;
+    private final SeatRepository seatRepository;
+    private final ClassFlightRepository classFlightRepository;
 
     public FlightServiceImpl(
         FlightRepository flightRepository,
         AirlineRepository airlineRepository,
         AirplaneRepository airplaneRepository,
-        BookingRepository bookingRepository
+        BookingRepository bookingRepository,
+        SeatRepository seatRepository,
+        ClassFlightRepository classFlightRepository
     ) {
         this.flightRepository = flightRepository;
         this.airlineRepository = airlineRepository;
         this.airplaneRepository = airplaneRepository;
         this.bookingRepository = bookingRepository;
+        this.seatRepository = seatRepository;
+        this.classFlightRepository = classFlightRepository;
     }
 
     @Override
@@ -178,26 +184,41 @@ public class FlightServiceImpl implements FlightService {
             throw new RuntimeException("Only Scheduled or Delayed flights can be cancelled");
         }
 
-        // Check for active bookings
-        long activeBookings = bookingRepository.findAll().stream()
+        // Automatically cancel all active bookings (Unpaid and Paid)
+        // According to PDF: "Jika Flight induk sudah Cancelled, semua booking aktif terkait akan otomatis ikut dibatalkan"
+        List<Booking> activeBookings = bookingRepository.findAll().stream()
                 .filter(b -> b.getFlight().getId().equals(id))
-                .filter(b -> b.getStatus() == 2 || b.getStatus() == 4) // Paid or Rescheduled
-                .count();
-
-        if (activeBookings > 0) {
-            throw new RuntimeException("Cannot cancel flight with " + activeBookings + " active booking(s). Please handle bookings first.");
-        }
-
-        // Cancel unpaid bookings
-        List<Booking> unpaidBookings = bookingRepository.findAll().stream()
-                .filter(b -> b.getFlight().getId().equals(id))
-                .filter(b -> b.getStatus() == 1) // Unpaid
+                .filter(b -> !b.getIsDeleted())
+                .filter(b -> b.getStatus() == 1 || b.getStatus() == 2) // Unpaid or Paid
                 .collect(Collectors.toList());
         
-        for (Booking booking : unpaidBookings) {
+        for (Booking booking : activeBookings) {
+            // Release seats for this booking
+            ClassFlight classFlight = booking.getClassFlight();
+            List<Seat> bookedSeats = seatRepository.findAll().stream()
+                    .filter(s -> s.getPassenger() != null)
+                    .filter(s -> booking.getPassengers().stream()
+                            .anyMatch(bp -> bp.getPassenger().getId().equals(s.getPassenger().getId())))
+                    .filter(s -> s.getClassFlight().getId().equals(classFlight.getId()))
+                    .collect(Collectors.toList());
+
+            for (Seat seat : bookedSeats) {
+                seat.setPassenger(null);
+                seat.setIsBooked(false);
+                seatRepository.save(seat);
+            }
+
+            // Restore available seats
+            classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
+            classFlightRepository.save(classFlight);
+
+            // Update booking status to Cancelled
             booking.setStatus(3); // Cancelled
             booking.setIsDeleted(true);
             bookingRepository.save(booking);
+            
+            // Note: If booking status was Paid, refund process should be triggered here
+            // (Refund logic would be implemented separately)
         }
 
         // Soft delete flight

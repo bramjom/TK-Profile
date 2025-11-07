@@ -267,6 +267,8 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(3); // Cancelled
         booking.setIsDeleted(true);
         bookingRepository.save(booking);
+        
+
     }
 
     @Override
