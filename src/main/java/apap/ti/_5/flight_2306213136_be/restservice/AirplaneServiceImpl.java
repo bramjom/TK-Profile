@@ -30,6 +30,9 @@ public class AirplaneServiceImpl implements AirplaneService {
     @Autowired
     FlightRepository flightRepository;
 
+    @Autowired
+    FlightService flightService;
+
     @Override
     public List<ReadAirplaneDTO> getAllAirplanes() {
         List<Airplane> airplanes = airplaneRepository.findAllIncludingDeleted();
@@ -121,6 +124,9 @@ public class AirplaneServiceImpl implements AirplaneService {
         if (activeFlightCount > 0) {
             throw new RuntimeException("Cannot deactivate airplane. It is currently being used in " + activeFlightCount + " active flight(s) with status Scheduled, In Flight, or Delayed");
         }
+
+        // Cancel all flights associated with this airplane and their Unpaid bookings
+        flightService.cancelFlightsByAirplane(id);
 
         airplane.setIsDeleted(true);
         airplaneRepository.save(airplane);

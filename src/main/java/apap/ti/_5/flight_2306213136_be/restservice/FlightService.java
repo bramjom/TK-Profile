@@ -12,5 +12,7 @@ public interface FlightService {
     ReadFlightDTO createFlight(CreateFlightRequestDTO dto);
     ReadFlightDTO updateFlight(String id, UpdateFlightRequestDTO dto);
     void cancelFlight(String id);
+    void cancelFlightsByAirplane(String airplaneId);
+    void cancelFlightsByAirline(String airlineId);
 }
 

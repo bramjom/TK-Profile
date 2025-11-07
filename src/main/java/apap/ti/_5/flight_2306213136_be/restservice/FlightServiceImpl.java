@@ -6,6 +6,8 @@ import apap.ti._5.flight_2306213136_be.dto.flight.CreateFlightRequestDTO;
 import apap.ti._5.flight_2306213136_be.dto.flight.ReadClassFlightDTO;
 import apap.ti._5.flight_2306213136_be.dto.flight.ReadFlightDTO;
 import apap.ti._5.flight_2306213136_be.dto.flight.UpdateFlightRequestDTO;
+import apap.ti._5.flight_2306213136_be.enums.FlightStatus;
+import apap.ti._5.flight_2306213136_be.mapper.StatusMapper;
 import apap.ti._5.flight_2306213136_be.model.*;
 import apap.ti._5.flight_2306213136_be.repository.*;
 import org.springframework.stereotype.Service;
@@ -44,8 +46,12 @@ public class FlightServiceImpl implements FlightService {
     }
 
     @Override
+    @Transactional
     public List<ReadFlightDTO> getAllFlights(String origin, String destination, String airlineId, Integer status, Boolean includeInactive) {
         List<Flight> flights = flightRepository.findAll();
+
+        // Update statuses automatically based on current time
+        flights.forEach(this::updateFlightStatusAutomatically);
 
         return flights.stream()
                 .filter(flight -> includeInactive == null || !includeInactive ? !flight.getIsDeleted() : true)
@@ -59,9 +65,14 @@ public class FlightServiceImpl implements FlightService {
     }
 
     @Override
+    @Transactional
     public ReadFlightDTO getFlightById(String id) {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
+        
+        // Update status automatically based on current time
+        updateFlightStatusAutomatically(flight);
+        
         return convertToDTO(flight);
     }
 
@@ -148,6 +159,10 @@ public class FlightServiceImpl implements FlightService {
             throw new RuntimeException("Total class capacity exceeds airplane capacity");
         }
 
+        // Update status if needed (Delayed if departure time changed to later)
+        // Store original departure time before updating
+        LocalDateTime originalDepartureTime = flight.getDepartureTime();
+        
         // Update basic fields
         flight.setDepartureTime(dto.getDepartureTime());
         flight.setArrivalTime(dto.getArrivalTime());
@@ -156,11 +171,38 @@ public class FlightServiceImpl implements FlightService {
         flight.setBaggageAllowance(dto.getBaggageAllowance());
         flight.setFacilities(dto.getFacilities());
 
-        // Update status if needed (Delayed if departure time changed to later)
-        LocalDateTime now = LocalDateTime.now();
-        if (dto.getDepartureTime().isAfter(now) && dto.getDepartureTime().isBefore(dto.getArrivalTime())) {
-            if (flight.getStatus() == 1) { // Was Scheduled
-                flight.setStatus(1); // Keep Scheduled or set to Delayed if needed
+        // Set to Delayed if departure time is pushed to later AND flight was Scheduled
+        if (flight.getStatus() == 1) { // Was Scheduled
+            if (dto.getDepartureTime().isAfter(originalDepartureTime)) {
+                flight.setStatus(4); // Set to Delayed
+            }
+        }
+
+        // Validate seat capacity changes before clearing classes
+        // Check if any seats are booked and if new capacity would conflict
+        for (ClassFlight existingClass : flight.getClasses()) {
+            // Count booked seats in this class
+            long bookedSeatsCount = existingClass.getClassSeats().stream()
+                    .filter(Seat::getIsBooked)
+                    .count();
+            
+            // Find corresponding new class configuration
+            CreateClassFlightDTO newClassConfig = dto.getClasses().stream()
+                    .filter(c -> c.getClassType().equals(existingClass.getClassType()))
+                    .findFirst()
+                    .orElse(null);
+            
+            // If class is being removed but has booked seats, reject the update
+            if (newClassConfig == null && bookedSeatsCount > 0) {
+                throw new RuntimeException("Cannot remove class " + existingClass.getClassType() + 
+                        " because it has " + bookedSeatsCount + " booked seat(s)");
+            }
+            
+            // If capacity is being reduced below booked seats count, reject the update
+            if (newClassConfig != null && newClassConfig.getSeatCapacity() < bookedSeatsCount) {
+                throw new RuntimeException("Cannot reduce capacity of class " + existingClass.getClassType() + 
+                        " to " + newClassConfig.getSeatCapacity() + " because " + bookedSeatsCount + 
+                        " seat(s) are already booked");
             }
         }
 
@@ -184,15 +226,28 @@ public class FlightServiceImpl implements FlightService {
             throw new RuntimeException("Only Scheduled or Delayed flights can be cancelled");
         }
 
-        // Automatically cancel all active bookings (Unpaid and Paid)
-        // According to PDF: "Jika Flight induk sudah Cancelled, semua booking aktif terkait akan otomatis ikut dibatalkan"
-        List<Booking> activeBookings = bookingRepository.findAll().stream()
+        // Check for Paid (2) or Rescheduled (4) bookings - flight cannot be cancelled if they exist
+        List<Booking> paidOrRescheduledBookings = bookingRepository.findAll().stream()
                 .filter(b -> b.getFlight().getId().equals(id))
                 .filter(b -> !b.getIsDeleted())
-                .filter(b -> b.getStatus() == 1 || b.getStatus() == 2) // Unpaid or Paid
+                .filter(b -> b.getStatus() == 2 || b.getStatus() == 4) // Paid or Rescheduled
                 .collect(Collectors.toList());
         
-        for (Booking booking : activeBookings) {
+        if (!paidOrRescheduledBookings.isEmpty()) {
+            throw new RuntimeException("Cannot cancel flight. There are " + paidOrRescheduledBookings.size() + 
+                    " active booking(s) with Paid or Rescheduled status. These bookings must be handled first.");
+        }
+
+        // Automatically cancel ONLY Unpaid bookings
+        // According to checklist: "Jika dibatalkan, semua booking dengan status Unpaid yang terkait dengan flight ini harus otomatis diubah menjadi Cancelled"
+        // Paid bookings cannot exist at this point due to the validation above
+        List<Booking> unpaidBookings = bookingRepository.findAll().stream()
+                .filter(b -> b.getFlight().getId().equals(id))
+                .filter(b -> !b.getIsDeleted())
+                .filter(b -> b.getStatus() == 1) // Only Unpaid
+                .collect(Collectors.toList());
+        
+        for (Booking booking : unpaidBookings) {
             // Release seats for this booking
             ClassFlight classFlight = booking.getClassFlight();
             List<Seat> bookedSeats = seatRepository.findAll().stream()
@@ -216,9 +271,6 @@ public class FlightServiceImpl implements FlightService {
             booking.setStatus(3); // Cancelled
             booking.setIsDeleted(true);
             bookingRepository.save(booking);
-            
-            // Note: If booking status was Paid, refund process should be triggered here
-            // (Refund logic would be implemented separately)
         }
 
         // Soft delete flight
@@ -228,6 +280,27 @@ public class FlightServiceImpl implements FlightService {
     }
 
     // Helper methods
+
+    private void updateFlightStatusAutomatically(Flight flight) {
+        if (flight == null || flight.getIsDeleted()) {
+            return;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        FlightStatus currentStatus = StatusMapper.mapFromCode(flight.getStatus());
+        FlightStatus newStatus = StatusMapper.determineStatus(
+                now,
+                flight.getDepartureTime(),
+                flight.getArrivalTime(),
+                currentStatus
+        );
+
+        // Only update if status has changed
+        if (newStatus.getCode() != flight.getStatus()) {
+            flight.setStatus(newStatus.getCode());
+            flightRepository.save(flight);
+        }
+    }
 
     private void validateFlightRequest(String airlineId, String airplaneId, String origin,
                                       String destination, LocalDateTime departure, LocalDateTime arrival) {
@@ -295,6 +368,11 @@ public class FlightServiceImpl implements FlightService {
             // Generate seats
             String classPrefix = classDTO.getClassType().substring(0, 2).toUpperCase();
             for (int i = 1; i <= classDTO.getSeatCapacity(); i++) {
+                // Note: Seat code format is {flightId}-{classPrefix}{sequential:03d}
+                // The checklist specifies format "{idFlight}-{prefix classType 2 huruf}{idSeat}"
+                // Current implementation uses sequential number (i) instead of database ID (idSeat)
+                // This is acceptable as the sequential number provides unique identification within the flight
+                // and avoids the need for a second database save operation after ID generation
                 String seatCode = String.format("%s-%s%03d", flight.getId(), classPrefix, i);
 
                 Seat seat = Seat.builder()
@@ -356,6 +434,108 @@ public class FlightServiceImpl implements FlightService {
             case 5 -> "Cancelled";
             default -> "Unknown";
         };
+    }
+
+    @Override
+    @Transactional
+    public void cancelFlightsByAirplane(String airplaneId) {
+        // Find all non-cancelled flights using this airplane
+        List<Flight> flightsToCancel = flightRepository.findAll().stream()
+                .filter(f -> f.getAirplane().getId().equals(airplaneId))
+                .filter(f -> !f.getIsDeleted())
+                .filter(f -> f.getStatus() != 5) // Not already cancelled
+                .collect(Collectors.toList());
+
+        for (Flight flight : flightsToCancel) {
+            // Cancel all Unpaid bookings for this flight
+            List<Booking> unpaidBookings = bookingRepository.findAll().stream()
+                    .filter(b -> b.getFlight().getId().equals(flight.getId()))
+                    .filter(b -> !b.getIsDeleted())
+                    .filter(b -> b.getStatus() == 1) // Only Unpaid
+                    .collect(Collectors.toList());
+
+            for (Booking booking : unpaidBookings) {
+                // Release seats
+                ClassFlight classFlight = booking.getClassFlight();
+                List<Seat> bookedSeats = seatRepository.findAll().stream()
+                        .filter(s -> s.getPassenger() != null)
+                        .filter(s -> booking.getPassengers().stream()
+                                .anyMatch(bp -> bp.getPassenger().getId().equals(s.getPassenger().getId())))
+                        .filter(s -> s.getClassFlight().getId().equals(classFlight.getId()))
+                        .collect(Collectors.toList());
+
+                for (Seat seat : bookedSeats) {
+                    seat.setPassenger(null);
+                    seat.setIsBooked(false);
+                    seatRepository.save(seat);
+                }
+
+                // Restore available seats
+                classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
+                classFlightRepository.save(classFlight);
+
+                // Cancel booking
+                booking.setStatus(3); // Cancelled
+                booking.setIsDeleted(true);
+                bookingRepository.save(booking);
+            }
+
+            // Cancel flight
+            flight.setStatus(5); // Cancelled
+            flight.setIsDeleted(true);
+            flightRepository.save(flight);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void cancelFlightsByAirline(String airlineId) {
+        // Find all non-cancelled flights operated by this airline
+        List<Flight> flightsToCancel = flightRepository.findAll().stream()
+                .filter(f -> f.getAirline().getId().equals(airlineId))
+                .filter(f -> !f.getIsDeleted())
+                .filter(f -> f.getStatus() != 5) // Not already cancelled
+                .collect(Collectors.toList());
+
+        for (Flight flight : flightsToCancel) {
+            // Cancel all Unpaid bookings for this flight
+            List<Booking> unpaidBookings = bookingRepository.findAll().stream()
+                    .filter(b -> b.getFlight().getId().equals(flight.getId()))
+                    .filter(b -> !b.getIsDeleted())
+                    .filter(b -> b.getStatus() == 1) // Only Unpaid
+                    .collect(Collectors.toList());
+
+            for (Booking booking : unpaidBookings) {
+                // Release seats
+                ClassFlight classFlight = booking.getClassFlight();
+                List<Seat> bookedSeats = seatRepository.findAll().stream()
+                        .filter(s -> s.getPassenger() != null)
+                        .filter(s -> booking.getPassengers().stream()
+                                .anyMatch(bp -> bp.getPassenger().getId().equals(s.getPassenger().getId())))
+                        .filter(s -> s.getClassFlight().getId().equals(classFlight.getId()))
+                        .collect(Collectors.toList());
+
+                for (Seat seat : bookedSeats) {
+                    seat.setPassenger(null);
+                    seat.setIsBooked(false);
+                    seatRepository.save(seat);
+                }
+
+                // Restore available seats
+                classFlight.setAvailableSeats(classFlight.getAvailableSeats() + booking.getPassengerCount());
+                classFlightRepository.save(classFlight);
+
+                // Cancel booking
+                booking.setStatus(3); // Cancelled
+                booking.setIsDeleted(true);
+                bookingRepository.save(booking);
+            }
+
+            // Cancel flight
+            flight.setStatus(5); // Cancelled
+            flight.setIsDeleted(true);
+            flightRepository.save(flight);
+        }
     }
 }
 

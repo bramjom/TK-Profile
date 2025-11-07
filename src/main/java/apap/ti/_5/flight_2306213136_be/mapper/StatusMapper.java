@@ -14,18 +14,25 @@ public class StatusMapper {
     public static FlightStatus determineStatus(LocalDateTime current,
                                                LocalDateTime departure,
                                                LocalDateTime arrival,
-                                               FlightStatus manualStatus) {
-        if (manualStatus == FlightStatus.CANCELLED)
+                                               FlightStatus currentStatus) {
+        // Cancelled and Finished are permanent states - no auto-transition
+        if (currentStatus == FlightStatus.CANCELLED)
             return FlightStatus.CANCELLED;
-        if (manualStatus == FlightStatus.DELAYED)
-            return FlightStatus.DELAYED;
-
-        if (current.isBefore(departure))
-            return FlightStatus.SCHEDULED;
-        else if (!current.isAfter(arrival)) // departure <= now < arrival
-            return FlightStatus.IN_FLIGHT;
-        else
+        if (currentStatus == FlightStatus.FINISHED)
             return FlightStatus.FINISHED;
+
+        // Time-based automatic transitions
+        
+        if (current.isBefore(departure)) {
+            // Before departure time
+            return (currentStatus == FlightStatus.DELAYED) ? FlightStatus.DELAYED : FlightStatus.SCHEDULED;
+        } else if (current.isBefore(arrival) || current.isEqual(departure)) {
+            // departure <= now < arrival: automatically transition to In Flight
+            return FlightStatus.IN_FLIGHT;
+        } else {
+            // now >= arrival: automatically transition to Finished
+            return FlightStatus.FINISHED;
+        }
     }
 
     /**

@@ -280,7 +280,8 @@ public class BookingServiceImpl implements BookingService {
 
         // Validate booking status (can only update Unpaid or Paid)
         if (booking.getStatus() != 1 && booking.getStatus() != 2) {
-            throw new RuntimeException("Only Unpaid or Paid bookings can be updated");
+            String currentStatus = getStatusText(booking.getStatus());
+            throw new RuntimeException("Only Unpaid (1) or Paid (2) bookings can be updated. Current status: " + currentStatus + " (" + booking.getStatus() + ")");
         }
 
         // Validate flight status (can only update if Scheduled or Delayed)

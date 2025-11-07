@@ -19,7 +19,7 @@ public class CreateAirplaneRequestDTO {
     private Integer seatCapacity;
 
     @Min(value = 1900, message = "Manufacture year must be at least 1900")
-    @Max(value = 2100, message = "Manufacture year cannot be in the far future")
+    @Max(value = 2025, message = "Manufacture year cannot be in the far future")
     private Integer manufactureYear;
 }
 
