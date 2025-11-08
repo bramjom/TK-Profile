@@ -137,14 +137,29 @@ public class FlightServiceImpl implements FlightService {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Flight not found"));
 
+        // only Scheduled (1) or Delayed (4) flights can be updated
+        if (flight.getStatus() != 1 && flight.getStatus() != 4) {
+            throw new RuntimeException("Only Scheduled or Delayed flights can be updated");
+        }
+
+        // Validate flight is not deleted
+        if (flight.getIsDeleted()) {
+            throw new RuntimeException("Cannot update deleted flight");
+        }
+
         // Validate departure < arrival
         if (!dto.getDepartureTime().isBefore(dto.getArrivalTime())) {
             throw new RuntimeException("Departure time must be before arrival time");
         }
 
-        // Validate departure time is not in the past
+        // Validate departure time is not in the past (departureTime >= now)
         if (dto.getDepartureTime().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("Cannot schedule flight in the past");
+        }
+
+        // Validate baggage allowance >= 0
+        if (dto.getBaggageAllowance() < 0) {
+            throw new RuntimeException("Baggage allowance must be greater than or equal to 0");
         }
 
         // Check airplane availability for new time (excluding current flight)

@@ -2,7 +2,6 @@ package apap.ti._5.flight_2306213136_be.model;
 
 import jakarta.persistence.*;
 import lombok.*;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
