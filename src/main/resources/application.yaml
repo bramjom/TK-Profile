@@ -13,7 +13,7 @@ spring:
     password: CLI-825.2025X
 
   profiles:
-    active: 'dev'
+    active: ${ACTIVE}
     
   jpa:
     hibernate:
