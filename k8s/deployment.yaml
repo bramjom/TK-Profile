@@ -39,3 +39,8 @@ spec:
                 secretKeyRef:
                   name: flight-be-secret
                   key: JWT_SECRET_KEY
+            - name: ALLOWED_ORIGINS
+              valueFrom:
+                secretKeyRef:
+                  name: flight-be-secret
+                  key: ALLOWED_ORIGINS
