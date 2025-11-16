@@ -48,21 +48,25 @@ deploy-flight:
     - chmod 600 ~/.ssh/id_rsa
     - ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
   script:
-    - echo "Generating Kubernetes ConfigMap & Secret via printf..."
+    - echo "Generating Kubernetes ConfigMap & Secret for flight-be..."
+    # ----------------- FIX 1: Create 'flight-be-config' -----------------
     - |
-      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: sidatingapp-1-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n" \
-      "$DATABASE_URL_PROD_1" "$DATABASE_USERNAME" > configmap.yaml
+      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: flight-be-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n" \
+      "$DATABASE_URL_PROD" "$DATABASE_USERNAME" > configmap.yaml
+    # ----------------- FIX 2: Create 'flight-be-secret' -----------------
     - |
-      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: sidatingapp-1-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  JWT_SECRET_KEY: \"%s\"\n  ALLOWED_ORIGINS: \"%s\"\n" \
+      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-be-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  JWT_SECRET_KEY: \"%s\"\n  ALLOWED_ORIGINS: \"%s\"\n" \
       "$DATABASE_PASSWORD" "$JWT_SECRET_KEY" "$ALLOWED_ORIGINS" > secret.yaml
     - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
     - echo "Creating -> deployment.yaml, configmap.yaml, secret.yaml, service.yaml, ingress.yaml"
-    - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/sidatingapp-1/k8s"
-    - scp deployment.yaml configmap.yaml secret.yaml k8s/service.yaml k8s/ingress.yaml $EC2_USER@$EC2_HOST:~/app/sidatingapp-1/k8s/
+    # ----------------- FIX 3: Use 'flight-be' directory -----------------
+    - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/flight-be/k8s"
+    - scp deployment.yaml configmap.yaml secret.yaml k8s/service.yaml k8s/ingress.yaml $EC2_USER@$EC2_HOST:~/app/flight-be/k8s/
+    # ----------------- FIX 4: Apply and check 'flight-be' -----------------
     - |
       ssh $EC2_USER@$EC2_HOST "
-        sudo k3s kubectl apply -f ~/app/sidatingapp-1/k8s/ &&
-        sudo k3s kubectl rollout status deployment/sidatingapp-1 -n default
+        sudo k3s kubectl apply -f ~/app/flight-be/k8s/ &&
+        sudo k3s kubectl rollout status deployment/flight-be -n default
       "
   only:
     - feat/praktikum-9
