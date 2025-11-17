@@ -59,10 +59,8 @@ deploy-flight:
       "$DATABASE_PASSWORD" "$JWT_SECRET_KEY" "$ALLOWED_ORIGINS" > secret.yaml
     - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
     - echo "Creating -> deployment.yaml, configmap.yaml, secret.yaml, service.yaml, ingress.yaml"
-    # ----------------- FIX 3: Use 'flight-be' directory -----------------
     - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/flight-be/k8s"
     - scp deployment.yaml configmap.yaml secret.yaml k8s/service.yaml k8s/ingress.yaml $EC2_USER@$EC2_HOST:~/app/flight-be/k8s/
-    # ----------------- FIX 4: Apply and check 'flight-be' -----------------
     - |
       ssh $EC2_USER@$EC2_HOST "
         sudo k3s kubectl apply -f ~/app/flight-be/k8s/ &&
