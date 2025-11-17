@@ -66,9 +66,37 @@ Kubernetes Deployment secara otomatis melakukan self-healing; jika pod mati, Kub
 Jadi sistem restart otomatis ini diterapkan di Docker config dan Deployment Kubernetes melalui mekanisme internal mereka masing-masing.
 
 9. Keuntungan memakai Kubernetes dibanding run image langsung di server
-Bisa auto-restart kalau container mati.
-Scaling jauh lebih mudah.
-Rolling update rapi tanpa downtime.
-Monitoring dan management lebih terstruktur.
-Aplikasi tetap stabil meskipun node bermasalah.
-Run langsung di server lebih sederhana, tetapi jauh lebih rawan error dan tidak resilient.
+- Bisa auto-restart kalau container mati.
+- Scaling jauh lebih mudah.
+- Rolling update rapi tanpa downtime.
+- Monitoring dan management lebih terstruktur.
+- Aplikasi tetap stabil meskipun node bermasalah.
+- Run langsung di server lebih sederhana, tetapi jauh lebih rawan error dan tidak resilient.
+
+10. 
+### ClusterIP
+- Service hanya bisa diakses di dalam cluster Kubernetes.
+- Tidak membuka port ke luar.
+- Cocok untuk komunikasi internal antar-service.
+
+## NodePort
+- Membuka port di setiap node, sehingga service bisa diakses dari luar lewat <nodeIP>:<nodePort>.
+- Lebih terbuka, tapi kurang aman dan kurang fleksibel.
+
+### LoadBalancer
+- Membuat load balancer eksternal (biasanya oleh cloud provider).
+- Paling cocok untuk aplikasi production yang butuh akses publik stabil.
+
+Kenapa ClusterIP yang dipakai di praktikum?
+Karena aplikasi di praktikum hanya perlu akses internal melalui Ingress, bukan langsung expose service ke publik. Selain itu lebih sederhana dan cukup untuk kebutuhan deployment yang disimulasikan.
+
+
+
+11. Pelajaran terpenting dari deployment otomatis & penerapan CI/CD di proyek lain
+Pelajaran paling penting adalah bahwa otomatisasi membuat proses deploy jauh lebih konsisten, cepat, dan mengurangi error. Perubahan code bisa langsung ter-build, ter-test, dan ter-deploy tanpa langkah manual yang rawan salah. btw perlu 20++ commit for it to works :)
+
+Konsep CI/CD bisa diterapkan di proyek lain untuk:
+- memastikan setiap perubahan code sudah lulus tes,
+- menjaga kualitas code,
+- mempercepat workflow tim,
+- dan meminimalkan risiko saat rilis fitur baru.
