@@ -11,12 +11,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class CorsConfig {
 
 
-    @Value("${ALLOWED_ORIGINS}")
+    @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
     
     @Bean
     public WebMvcConfigurer corsConfigurer() {
-
 
         return new WebMvcConfigurer() {
             @Override
@@ -24,7 +23,7 @@ public class CorsConfig {
                 String[] origins = allowedOrigins.split(",");
 
                 registry.addMapping("/**")
-                        .allowedOrigins(origins)
+                        .allowedOriginPatterns("*")  // Use allowedOriginPatterns instead of allowedOrigins when allowCredentials is true
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
                         .allowCredentials(true)

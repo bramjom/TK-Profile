@@ -1,9 +1,11 @@
  package apap.ti._5.flight_2306213136_be.seeder;
 
 import apap.ti._5.flight_2306213136_be.model.*;
+import apap.ti._5.flight_2306213136_be.model.auth.*;
 import apap.ti._5.flight_2306213136_be.repository.*;
 import com.github.javafaker.Faker;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,9 @@ public class DataSeeder implements CommandLineRunner {
     private final FlightRepository flightRepository;
     private final BookingRepository bookingRepository;
     private final PassengerRepository passengerRepository;
+    private final StaffRepository staffRepository;
+    private final CustomerRepository customerRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
 
     private final Faker faker;
     private final Random random;
@@ -63,13 +68,19 @@ public class DataSeeder implements CommandLineRunner {
         AirplaneRepository airplaneRepository,
         FlightRepository flightRepository,
         BookingRepository bookingRepository,
-        PassengerRepository passengerRepository
+        PassengerRepository passengerRepository,
+        StaffRepository staffRepository,
+        CustomerRepository customerRepository,
+        BCryptPasswordEncoder passwordEncoder
     ) {
         this.airlineRepository = airlineRepository;
         this.airplaneRepository = airplaneRepository;
         this.flightRepository = flightRepository;
         this.bookingRepository = bookingRepository;
         this.passengerRepository = passengerRepository;
+        this.staffRepository = staffRepository;
+        this.customerRepository = customerRepository;
+        this.passwordEncoder = passwordEncoder;
         this.faker = new Faker(Locale.of("id", "ID"));
         this.random = new Random();
     }
@@ -85,30 +96,95 @@ public class DataSeeder implements CommandLineRunner {
 
         System.out.println("=== Starting Data Seeding ===");
 
-        // 1. Seed Airlines
+        // 1. Seed Auth Accounts (Staff & Customer)
+        seedAuthAccounts();
+        System.out.println("✓ Seeded authentication accounts");
+
+        // 2. Seed Airlines
         List<Airline> airlines = seedAirlines();
         System.out.println("✓ Seeded " + airlines.size() + " airlines");
 
-        // 2. Seed Airplanes
+        // 3. Seed Airplanes
         List<Airplane> airplanes = seedAirplanes(airlines);
         System.out.println("✓ Seeded " + airplanes.size() + " airplanes");
 
-        // 3. Seed Flights
+        // 4. Seed Flights
         List<Flight> flights = seedFlights(airlines, airplanes);
         System.out.println("✓ Seeded " + flights.size() + " flights");
 
-        // 4. Seed ClassFlights and Seats (done within seedFlights)
+        // 5. Seed ClassFlights and Seats (done within seedFlights)
         int totalSeats = flights.stream()
             .flatMap(f -> f.getClasses().stream())
             .mapToInt(cf -> cf.getClassSeats().size())
             .sum();
         System.out.println("✓ Seeded seats across all flights: " + totalSeats);
 
-        // 5. Seed Bookings with Passengers
+        // 6. Seed Bookings with Passengers
         List<Booking> bookings = seedBookings(flights);
         System.out.println("✓ Seeded " + bookings.size() + " bookings");
 
         System.out.println("=== Data Seeding Completed ===");
+    }
+
+    private void seedAuthAccounts() {
+        List<Staff> staffList = new ArrayList<>();
+        
+        // Create staff accounts for each role
+        for (Role role : Role.values()) {
+            String username = role.name().toLowerCase();
+            String password = passwordEncoder.encode(username + "123");
+            String name = formatRoleName(role.name());
+            
+            Staff staff = Staff.builder()
+                .username(username)
+                .password(password)
+                .name(name)
+                .email(username + "@flight.com")
+                .gender(true)
+                .role(role)
+                .isDeleted(false)
+                .build();
+            
+            staffList.add(staff);
+        }
+        
+        staffRepository.saveAll(staffList);
+        
+        // Print created staff accounts
+        System.out.println("\n=== Staff Accounts Created ===");
+        for (Staff staff : staffList) {
+            System.out.println(String.format("  Username: %-25s Password: %s", 
+                staff.getUsername(), staff.getUsername() + "123"));
+        }
+        
+        // Create a customer account
+        Customer customer = Customer.builder()
+            .username("customer")
+            .password(passwordEncoder.encode("customer123"))
+            .name("Customer User")
+            .email("customer@flight.com")
+            .gender(true)
+            .saldo(10000000L) // 10 million initial balance
+            .isDeleted(false)
+            .build();
+        
+        customerRepository.save(customer);
+        
+        System.out.println("\n=== Customer Account Created ===");
+        System.out.println(String.format("  Username: %-25s Password: customer123", "customer"));
+        System.out.println(String.format("  Initial Balance: Rp %,d", customer.getSaldo()));
+        System.out.println();
+    }
+    
+    private String formatRoleName(String role) {
+        // Convert SUPERADMIN -> Superadmin, FLIGHT_AIRLINE -> Flight Airline
+        String[] words = role.split("_");
+        StringBuilder formatted = new StringBuilder();
+        for (String word : words) {
+            if (formatted.length() > 0) formatted.append(" ");
+            formatted.append(word.charAt(0)).append(word.substring(1).toLowerCase());
+        }
+        return formatted.toString();
     }
 
     private List<Airline> seedAirlines() {
@@ -412,7 +488,7 @@ public class DataSeeder implements CommandLineRunner {
                         .build();
                     
                     booking.getPassengers().add(bookingPassenger);
-
+    
                     // Assign a seat to this passenger (if booking is paid)
                     if (bookingStatus == 2) { // Paid
                         Seat seat = assignSeatToPassenger(classFlight, passenger);

@@ -13,11 +13,19 @@ spring:
     password: CLI-825.2025X
 
   profiles:
-    active: ${ACTIVE}
+    active: dev
     
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+flight-be:
+  app:
+    jwtSecret: ======================FlightBE=Spring===========================
+    jwtExpirationMs: 86400000
+
+cors:
+  allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:8080
 
 server:
   port: 8082
