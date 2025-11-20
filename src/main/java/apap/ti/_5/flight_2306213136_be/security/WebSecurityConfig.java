@@ -50,12 +50,12 @@ public class WebSecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll() // Allow all auth endpoints including test
                 
                 // User Management endpoints
-                .requestMatchers("/api/users/register").permitAll() // Registration open to all
+                .requestMatchers("/api/users/register").permitAll()
                 .requestMatchers("/api/users/customers").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE", "ACCOMMODATION_OWNER", "RENTAL_VENDOR", "INSURANCE_PROVIDER", "TOUR_PACKAGE_VENDOR")
-                .requestMatchers("/api/users").hasAuthority("SUPERADMIN") // Get all users - Superadmin only
+                .requestMatchers("/api/users").hasAuthority("SUPERADMIN") // Get all users
                 .requestMatchers("/api/users/**").authenticated() // Other user endpoints require authentication
                 
-                // Flight-related endpoints
+                // Flightendpoints
                 .requestMatchers("/api/flights/**").permitAll()
                 .requestMatchers("/api/bookings/**").permitAll()
                 .requestMatchers("/api/dashboard/**").permitAll()
